@@ -341,7 +341,7 @@ const allowedSearchDomains = [...new Set(
   fontiWeb
     .map(source => {
       try {
-        return new URL(source).hostname;
+        return new URL(source).hostname.split(".").slice(-2).join(".");
       } catch {
         return null;
       }
