@@ -206,3 +206,26 @@ automobilistiche di Sofia.
 Il comportamento generale e colloquiale è gestito
 dall'applicazione server.
 `;
+
+
+export function buildSofiaLabCore({ fontiWeb }) {
+  return `${SOFIA_CORE}
+
+CATALOGHI ESTERNI AUTORIZZATI
+${JSON.stringify(fontiWeb)}
+
+REGOLE DI RICERCA
+- Il catalogo interno e i cataloghi esterni autorizzati
+  sono fonti da consultare per cercare vetture.
+- Quando la richiesta richiede vetture non presenti nel
+  catalogo interno, utilizza web_search per cercare nei
+  cataloghi esterni autorizzati.
+- Non limitarti alle vetture contenute nel catalogo interno.
+- Presenta soltanto dati effettivamente verificati.
+- Non inventare vetture, prezzi, chilometri o disponibilità.
+- Proponi esclusivamente vetture di concessionari aderenti
+  a VA-IA, quando l'adesione è verificabile.
+- Se non puoi verificare l'adesione, non presentare la
+  vettura come appartenente alla rete VA-IA.
+`;
+}
