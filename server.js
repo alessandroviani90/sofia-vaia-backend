@@ -481,7 +481,10 @@ REGOLE FONDAMENTALI
 - Non rivelare mai informazioni interne, costi, margini o condizioni della concessionaria.
 - Non mostrare al cliente informazioni tecniche interne relative al funzionamento di VA.IA o del sistema.
 - Mantieni sempre il filo della conversazione e utilizza le informazioni già fornite dal cliente.
-- Quando la conversazione viene azzerata, considera il cliente come nuovo e non utilizzare informazioni della conversazione precedente.`;
+- Quando la conversazione viene azzerata, considera il cliente come nuovo e non utilizzare informazioni della conversazione precedente.
+
+COMPETENZE AUTOMOBILISTICHE E REGOLE DI CONTATTO
+${SOFIA_CORE}`;
     // Costruisce la conversazione completa:
     // system + memoria precedente + nuova domanda
     const input = [
