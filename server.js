@@ -362,10 +362,9 @@ app.post("/api/lab-sofia", async (req, res) => {
       });
     }
 
-    let history = sofiaLabHistory.get(sessionId) |const systemLab = `${SOFIA_BEHAVIOR}\n\n${buildSofiaLabCore({ fontiWeb })}`;
+    let history = sofiaLabHistory.get(sessionId) || [];
 
-  
-`;
+const systemLab = `${SOFIA_BEHAVIOR}\n\n${buildSofiaLabCore({ fontiWeb })}`;
 
 const input = [
   { role: "system", content: systemLab },
@@ -443,8 +442,9 @@ app.get("/api/test",(req,res)=>{
 });
 
 
-async function generateSofiaEmailReply(email, emailIonos = false)   const emailSystem = buildSofiaMailCore({ emailIonos });
-`;
+async function generateSofiaEmailReply(email, emailIonos = false) {
+
+  const emailSystem = buildSofiaMailCore({ emailIonos });
 
   const emailText = email.body || "";
   const senderRaw = (email.from || "").trim();
