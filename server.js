@@ -739,7 +739,9 @@ app.post("/api/lab-sofia", async (req, res) => {
       "FORMATO DELLA RISPOSTA\n" +
       "- Scrivi una risposta naturale, breve e utile per il cliente.\n" +
       "- L'elenco strutturato deve contenere soltanto vetture verificate e giudicate meritevoli di proposta.\n" +
-      "- Non inserire mai dati ipotetici per completare una scheda.\n";
+      "- Se il link della singola scheda, l’anno, i chilometri o il prezzo non sono verificabili, " +
+      "indica il dato mancante come null nel risultato strutturato: il server escluderà quella vettura. " +
+      "Non inventare mai valori o URL per rispettare lo schema.\n";
 
     const outputSchema = {
       type: "object",
@@ -754,25 +756,21 @@ app.post("/api/lab-sofia", async (req, res) => {
             additionalProperties: false,
             properties: {
               id: { type: "string" },
-              sourceUrl: { type: "string" },
+              sourceUrl: { type: ["string", "null"] },
               title: { type: "string" },
               brand: { type: "string" },
               model: { type: "string" },
               version: { type: "string" },
-              year: { type: "integer" },
-              km: { type: "integer" },
+              year: { type: ["integer", "null"] },
+              km: { type: ["integer", "null"] },
               fuel: { type: "string" },
-              price: { type: "number" },
+              price: { type: ["number", "null"] },
               description: { type: "string" },
-              images: {
-                type: "array",
-                items: { type: "string" }
-              },
               verified: { type: "boolean" }
             },
             required: [
               "id", "sourceUrl", "title", "brand", "model", "version", "year", "km",
-              "fuel", "price", "description", "images", "verified"
+              "fuel", "price", "description", "verified"
             ]
           }
         }
