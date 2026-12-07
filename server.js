@@ -791,7 +791,8 @@ Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply co
                 !/placeholder|default-image|no-image|logo/i.test(url)
               ).slice(0, 8)
             : []
-        })).filter(vehicle => vehicle.title);
+        })).filter(vehicle => vehicle.title)
+      : [];
     
     const reply = safeText(result.reply) || "Non ho trovato informazioni sufficienti per rispondere.";
 
