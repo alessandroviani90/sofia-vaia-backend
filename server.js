@@ -712,7 +712,6 @@ Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply co
                   searchPerformed: { type: "boolean" },
                   vehicles: {
                     type: "array",
-                    maxItems: 8,
                     items: {
                       type: "object",
                       properties: {
@@ -728,7 +727,6 @@ Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply co
                         images: {
                           type: "array",
                           items: { type: "string" },
-                          maxItems: 8
                         }
                       },
                       required: ["title", "brand", "model", "year", "km", "fuel", "transmission", "price", "description", "images"],
