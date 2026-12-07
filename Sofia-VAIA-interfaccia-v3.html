@@ -138,8 +138,6 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none}
 .choice strong{font-size:12px}
 .choice small{font-size:10px;color:var(--muted);font-weight:400}
 .choice.selected,.pill.selected{border-color:var(--blue);background:#edf4fc;color:var(--blue2);box-shadow:inset 0 0 0 1px var(--blue)}
-#nextChoices{display:none;margin-top:15px;padding-top:14px;border-top:1px solid #edf1f5}
-#nextChoices .choice{min-height:75px}
 .pill-row{display:flex;flex-wrap:wrap;gap:7px}
 .pill{padding:9px 11px;font-size:11px}
 .research{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -438,10 +436,11 @@ function removeThinking(){
   const bubble = document.getElementById("sofiaThinking");
   if(bubble) bubble.remove();
 }
-function renderVehicles(vehicles){
+function renderVehicles(vehicles, searched){
   const gallery = document.getElementById("vehicleGallery");
   gallery.replaceChildren();
   if(!Array.isArray(vehicles) || !vehicles.length){
+    if(!searched) return;
     gallery.className = "vehicle-empty";
     const icon = document.createElement("div"); icon.className = "car-symbol"; icon.textContent = "🚘";
     const title = document.createElement("strong"); title.textContent = "Nessuna vettura verificata per ora";
@@ -511,7 +510,7 @@ async function sendText(raw){
     if(!data.reply) throw new Error("Il server non ha restituito una risposta.");
     removeThinking();
     addMessage("Sofia", data.reply, "sofia");
-    renderVehicles(Array.isArray(data.vehicles) ? data.vehicles : []);
+    renderVehicles(Array.isArray(data.vehicles) ? data.vehicles : [], data.searchPerformed === true);
     updateResearch(data.reply);
     setStatus("Sofia ha risposto.");
     speak(data.reply);
