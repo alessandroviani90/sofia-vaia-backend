@@ -709,6 +709,7 @@ Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply co
                 type: "object",
                 properties: {
                   reply: { type: "string" },
+                  searchPerformed: { type: "boolean" },
                   vehicles: {
                     type: "array",
                     maxItems: 8,
@@ -735,7 +736,7 @@ Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply co
                     }
                   }
                 },
-                required: ["reply", "vehicles"],
+                required: ["reply", "searchPerformed", "vehicles"],
                 additionalProperties: false
               }
             }
@@ -804,7 +805,7 @@ Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply co
     if (history.length > 20) history = history.slice(-20);
     sofiaLabHistory.set(sessionId, history);
 
-    return res.json({ reply, vehicles });
+    return res.json({ reply, vehicles, searchPerformed: result.searchPerformed === true });
 
   } catch (error) {
     console.error("Errore Sofia Lab:", error);
