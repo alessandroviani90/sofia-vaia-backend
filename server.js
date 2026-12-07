@@ -633,7 +633,8 @@ function isAllowedSofiaListingUrl(rawUrl) {
     return url.protocol === "https:" &&
       !url.username && !url.password &&
       SOFIA_ALLOWED_LISTING_DOMAINS.some(domain =>
-        url.hostname === domain || url.hostname.endsWith("." + domain)
+        (url.hostname === domain || url.hostname.endsWith("." + domain)) &&
+      !/\/(concessionari|shops)(\/|$)/i.test(url.pathname)
       );
   } catch {
     return false;
@@ -708,6 +709,8 @@ app.post("/api/lab-sofia", async (req, res) => {
       SOFIA_CORE + "\n\n" +
       "CATALOGHI ESTERNI AUTORIZZATI\n" +
       JSON.stringify(fontiWeb) + "\n\n" +
+      "I sette operatori autorizzati sono Ferri Auto, ZL Motors, Brama Auto, Privacar Padova Ovest, " +
+      "Effettoauto, Garage66 e Auto Vi. Verifica il venditore dell’annuncio rispetto a questo elenco.\n\n" +
       "REGOLE VINCOLANTI DI RICERCA E VALUTAZIONE DELLE VETTURE\n" +
       "- Cerca esclusivamente negli annunci riconducibili ai sette indirizzi autorizzati qui sopra. " +
       "Non usare altri concessionari o venditori, anche se compaiono nei risultati del motore di ricerca.\n" +
