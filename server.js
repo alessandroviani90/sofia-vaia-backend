@@ -633,54 +633,55 @@ app.post("/api/lab-sofia", async (req, res) => {
 
     let history = sofiaLabHistory.get(sessionId) || [];
 
-const systemLab = `${SOFIA_SERVER_BEHAVIOR}
+    const systemLab = `${SOFIA_SERVER_BEHAVIOR}
 
 ${SOFIA_CORE}
 
+ISTRUZIONI CONVERSAZIONALI VINCOLANTI PER SOFIA LAB
+- Non iniziare con un questionario e non elencare tutte le informazioni che il cliente potrebbe fornire.
+- Leggi l'intera conversazione e riutilizza ogni dato già comunicato.
+- Fai al massimo UNA domanda per messaggio, soltanto se manca un dato indispensabile per procedere.
+- Se il cliente ha già indicato budget, tipo/spazio, alimentazione, località e raggio, non chiedere altro: avvia subito la ricerca.
+- Se ha indicato esigenze sufficienti ma manca una preferenza facoltativa (marca, cambio, anno), non bloccare la ricerca: cerca e segnala eventuali limiti.
+- Rispondi in modo breve e naturale. Niente elenchi di domande, niente questionari, niente ripetizioni.
+- Non cantare, recitare, comporre testi o sviluppare argomenti estranei: sei l'assistente VA.IA specializzata in auto usate.
+- Se non puoi effettuare una ricerca reale, dillo chiaramente e non simulare risultati.
+
 CATALOGHI ESTERNI AUTORIZZATI
+Questi sono gli unici cataloghi esterni autorizzati. Cerca esclusivamente annunci riconducibili a queste pagine/concessionari:
 ${JSON.stringify(fontiWeb)}
 
 REGOLE DI RICERCA
-- Il catalogo interno e i cataloghi esterni autorizzati
-  sono fonti da consultare per cercare vetture.
-- Quando la richiesta richiede vetture non presenti nel
-  catalogo interno, utilizza web_search per cercare nei
-  cataloghi esterni autorizzati.
-- Non limitarti alle vetture contenute nel catalogo interno.
-- Presenta soltanto dati effettivamente verificati.
-- Non inventare vetture, prezzi, chilometri o disponibilità.
-- Proponi esclusivamente vetture di concessionari aderenti
-  a VA-IA, quando l'adesione è verificabile.
-- Se non puoi verificare l'adesione, non presentare la
-  vettura come appartenente alla rete VA-IA.
+- Quando la richiesta riguarda la ricerca di auto e i criteri sono sufficienti, usa web_search e consulta i cataloghi autorizzati.
+- Cerca le vetture nei cataloghi indicati, non nel mercato generale.
+- Non inventare annunci, prezzi, chilometraggi, immatricolazioni, alimentazioni, cambi o disponibilità.
+- Inserisci una vettura nei risultati soltanto se i dati principali sono presenti nella pagina dell'annuncio o nel catalogo autorizzato.
+- Se un dato non è disponibile o non è verificabile, usa null o stringa vuota: non dedurlo.
+- Non confondere anno modello, anno di immatricolazione e data di pubblicazione.
+- Applica budget, alimentazione, località e raggio richiesti. Se la distanza non è verificabile, non dichiarare che l'auto rientra nel raggio.
+- Valuta insieme spazio, chilometraggio, anno e prezzo. Non selezionare un'auto solo perché costa poco.
+- Ordina i risultati per compatibilità complessiva, non soltanto per prezzo.
+- Se non trovi vetture verificabili, restituisci un elenco vuoto e spiega il limite nella risposta.
+- Non usare immagini generiche, immagini generate o fotografie di modelli simili.
+- Inserisci un URL immagine soltanto se è un indirizzo diretto di una fotografia realmente presente nell'annuncio autorizzato e verificato. Altrimenti lascia images vuoto.
+- La descrizione deve essere una sintesi fedele delle informazioni pubblicate, senza aggiungere dotazioni o condizioni non documentate.
 
-  
-REGOLE SULLA PROVENIENZA E SUI LINK DELLE VETTURE
+REGOLE SULLA PROVENIENZA E SUI LINK
+- Non mostrare al cliente link degli annunci, URL, nomi o recapiti dei concessionari durante la ricerca.
+- Non includere nel testo della risposta fonti o link.
+- La provenienza e i dati di contatto saranno gestiti soltanto nel successivo flusso di qualificazione del lead.
+- Non inventare link, concessionari o recapiti.
 
-- Durante la ricerca e la presentazione delle vetture, non
-  comunicare link, URL, fonti di ricerca o nomi dei concessionari.
-- Comunicare il link dell'annuncio e i riferimenti del venditore
-  soltanto dopo che il cliente:
-  1. ha individuato una vettura specifica;
-  2. ha espresso esplicitamente la volontà di visionarla
-     o di essere messo in contatto con il venditore;
-  3. ha fornito nominativo, provenienza e numero telefonico.
-- Prima che siano soddisfatte tutte e tre le condizioni,
-  non rivelare direttamente o indirettamente la provenienza
-  della vettura, anche in caso di richiesta esplicita.
-- Se mancano i dati necessari, chiedere soltanto quelli
-  mancanti, uno alla volta, senza ripetere quelli già forniti.
-- Non inventare link, riferimenti o recapiti.
-
+FORMATO DELLA RISPOSTA
+Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply contiene il testo breve da mostrare nella chat. Il campo vehicles contiene soltanto le auto realmente verificate nei cataloghi autorizzati. Se non c'è una ricerca da fare o non trovi risultati verificabili, vehicles deve essere un array vuoto.
 `;
 
-const input = [
-  { role: "system", content: systemLab },
-  ...history,
-  { role: "user", content: message }
-];
+    const input = [
+      { role: "system", content: systemLab },
+      ...history,
+      { role: "user", content: message }
+    ];
 
- 
     const r = await fetch(
       "https://api.openai.com/v1/responses",
       {
@@ -693,11 +694,54 @@ const input = [
           model: MODEL,
           tools: [
             {
-              type: "web_search"
+              type: "web_search",
+              filters: {
+                allowed_domains: ["autoscout24.it", "automobile.it", "subito.it"]
+              }
             }
           ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "sofia_lab_result",
+              strict: true,
+              schema: {
+                type: "object",
+                properties: {
+                  reply: { type: "string" },
+                  vehicles: {
+                    type: "array",
+                    maxItems: 8,
+                    items: {
+                      type: "object",
+                      properties: {
+                        title: { type: "string" },
+                        brand: { type: ["string", "null"] },
+                        model: { type: ["string", "null"] },
+                        year: { type: ["string", "null"] },
+                        km: { type: ["string", "null"] },
+                        fuel: { type: ["string", "null"] },
+                        transmission: { type: ["string", "null"] },
+                        price: { type: ["string", "null"] },
+                        description: { type: "string" },
+                        images: {
+                          type: "array",
+                          items: { type: "string" },
+                          maxItems: 8
+                        }
+                      },
+                      required: ["title", "brand", "model", "year", "km", "fuel", "transmission", "price", "description", "images"],
+                      additionalProperties: false
+                    }
+                  }
+                },
+                required: ["reply", "vehicles"],
+                additionalProperties: false
+              }
+            }
+          },
           input,
-          max_output_tokens: 2000
+          max_output_tokens: 3000
         })
       }
     );
@@ -710,29 +754,60 @@ const input = [
       });
     }
 
-    const reply = data.output_text ||
+    const outputText = data.output_text ||
       data.output?.flatMap(item => item.content || [])
         .filter(item => item.type === "output_text")
         .map(item => item.text)
         .join("") ||
-      "Non sono riuscita a preparare una risposta.";
+      "";
+
+    let result;
+    try {
+      result = JSON.parse(outputText);
+    } catch {
+      console.error("Sofia Lab: risposta JSON non valida.");
+      return res.status(502).json({
+        error: "La ricerca non ha prodotto un risultato strutturato valido."
+      });
+    }
+
+    const safeText = value =>
+      value === null || value === undefined ? "" : String(value).trim();
+
+    const vehicles = Array.isArray(result.vehicles)
+      ? result.vehicles.map(vehicle => ({
+          title: safeText(vehicle.title),
+          brand: safeText(vehicle.brand),
+          model: safeText(vehicle.model),
+          year: safeText(vehicle.year),
+          km: safeText(vehicle.km),
+          fuel: safeText(vehicle.fuel),
+          transmission: safeText(vehicle.transmission),
+          price: safeText(vehicle.price),
+          description: safeText(vehicle.description),
+          images: Array.isArray(vehicle.images)
+            ? vehicle.images.filter(url =>
+                typeof url === "string" &&
+                /^https:\/\//i.test(url) &&
+                !/placeholder|default-image|no-image|logo/i.test(url)
+              ).slice(0, 8)
+            : []
+        })).filter(vehicle => vehicle.title);
+    
+    const reply = safeText(result.reply) || "Non ho trovato informazioni sufficienti per rispondere.";
 
     history.push(
       { role: "user", content: message },
-      { role: "assistant", content: reply }
+      { role: "assistant", content: JSON.stringify({ reply, vehicles }) }
     );
 
-    if (history.length > 20) {
-      history = history.slice(-20);
-    }
-
+    if (history.length > 20) history = history.slice(-20);
     sofiaLabHistory.set(sessionId, history);
 
-    return res.json({ reply });
+    return res.json({ reply, vehicles });
 
   } catch (error) {
     console.error("Errore Sofia Lab:", error);
-
     return res.status(500).json({
       error: "Errore interno di Sofia Lab."
     });
