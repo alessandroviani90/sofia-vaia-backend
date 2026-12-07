@@ -621,6 +621,76 @@ automobilistiche definite nel SOFIA_CORE e gli strumenti
 effettivamente disponibili nell'applicazione.
 `;
 
+const SOFIA_ALLOWED_LISTING_DOMAINS = [
+  "autoscout24.it",
+  "automobile.it",
+  "subito.it"
+];
+
+function isAllowedSofiaListingUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === "https:" &&
+      !url.username && !url.password &&
+      SOFIA_ALLOWED_LISTING_DOMAINS.some(domain =>
+        url.hostname === domain || url.hostname.endsWith("." + domain)
+      );
+  } catch {
+    return false;
+  }
+}
+
+// Recupera esclusivamente immagini dichiarate dalla pagina originale dell'annuncio.
+// Se il portale blocca l'accesso o non espone una foto verificabile, non inventiamo alternative.
+async function fetchSofiaListingPhotos(rawUrl) {
+  if (!isAllowedSofiaListingUrl(rawUrl)) return [];
+
+  try {
+    const response = await fetch(rawUrl, {
+      method: "GET",
+      redirect: "follow",
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "Mozilla/5.0 (compatible; VAIA-Sofia/1.0)"
+      },
+      signal: AbortSignal.timeout(7000)
+    });
+
+    if (!response.ok ||
+        !String(response.headers.get("content-type") || "").includes("text/html") ||
+        !isAllowedSofiaListingUrl(response.url)) {
+      return [];
+    }
+
+    const html = (await response.text()).slice(0, 2000000);
+    const tags = html.match(/<meta\b[^>]*>/gi) || [];
+    const photos = [];
+
+    for (const tag of tags) {
+      const key = tag.match(/\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i)?.[1] || "";
+      if (!/^(og:image|og:image:url|twitter:image|image)$/i.test(key.trim())) continue;
+
+      const value = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
+      if (!value) continue;
+
+      const candidate = value.replace(/&amp;/g, "&").trim();
+      try {
+        const imageUrl = new URL(candidate, response.url);
+        if (imageUrl.protocol === "https:" && !photos.includes(imageUrl.href)) {
+          photos.push(imageUrl.href);
+        }
+      } catch {
+        // Ignora URL immagine non validi.
+      }
+    }
+
+    return photos.slice(0, 5);
+  } catch (error) {
+    console.warn("Foto annuncio non recuperabili:", error.message);
+    return [];
+  }
+}
+
 app.post("/api/lab-sofia", async (req, res) => {
   try {
     const { message, sessionId } = req.body || {};
@@ -681,6 +751,7 @@ app.post("/api/lab-sofia", async (req, res) => {
             additionalProperties: false,
             properties: {
               id: { type: "string" },
+              sourceUrl: { type: "string" },
               title: { type: "string" },
               brand: { type: "string" },
               model: { type: "string" },
@@ -697,7 +768,7 @@ app.post("/api/lab-sofia", async (req, res) => {
               verified: { type: "boolean" }
             },
             required: [
-              "id", "title", "brand", "model", "version", "year", "km",
+              "id", "sourceUrl", "title", "brand", "model", "version", "year", "km",
               "fuel", "price", "description", "images", "verified"
             ]
           }
@@ -772,10 +843,11 @@ app.post("/api/lab-sofia", async (req, res) => {
       : "Non ho trovato vetture che possa consigliarti con dati sufficientemente verificati.";
 
     // Controllo finale lato server: mai mostrare schede prive dei dati essenziali.
-    const vehicles = (Array.isArray(result.vehicles) ? result.vehicles : [])
+    const verifiedCandidates = (Array.isArray(result.vehicles) ? result.vehicles : [])
       .filter(vehicle =>
         vehicle &&
         vehicle.verified === true &&
+        isAllowedSofiaListingUrl(vehicle.sourceUrl) &&
         typeof vehicle.title === "string" && vehicle.title.trim() &&
         typeof vehicle.brand === "string" && vehicle.brand.trim() &&
         typeof vehicle.model === "string" && vehicle.model.trim() &&
@@ -783,21 +855,22 @@ app.post("/api/lab-sofia", async (req, res) => {
         Number.isInteger(vehicle.km) && vehicle.km >= 0 &&
         typeof vehicle.price === "number" && Number.isFinite(vehicle.price) && vehicle.price > 0
       )
-      .map(vehicle => ({
-        id: String(vehicle.id || ""),
-        title: vehicle.title.trim(),
-        brand: vehicle.brand.trim(),
-        model: vehicle.model.trim(),
-        version: String(vehicle.version || "").trim(),
-        year: vehicle.year,
-        km: vehicle.km,
-        fuel: String(vehicle.fuel || "").trim(),
-        price: vehicle.price,
-        description: String(vehicle.description || "").trim(),
-        images: (Array.isArray(vehicle.images) ? vehicle.images : [])
-          .filter(url => typeof url === "string" && /^https:\/\/\S+$/i.test(url))
-          .slice(0, 8)
-      }));
+      .slice(0, 8);
+
+    const vehicles = await Promise.all(verifiedCandidates.map(async vehicle => ({
+      id: String(vehicle.id || ""),
+      title: vehicle.title.trim(),
+      brand: vehicle.brand.trim(),
+      model: vehicle.model.trim(),
+      version: String(vehicle.version || "").trim(),
+      year: vehicle.year,
+      km: vehicle.km,
+      fuel: String(vehicle.fuel || "").trim(),
+      price: vehicle.price,
+      description: String(vehicle.description || "").trim(),
+      // Le immagini arrivano solo dai metadati della pagina originale, mai da foto simili.
+      images: await fetchSofiaListingPhotos(vehicle.sourceUrl)
+    })));
 
     history.push(
       { role: "user", content: message.trim() },
