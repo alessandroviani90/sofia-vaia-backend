@@ -673,7 +673,7 @@ REGOLE SULLA PROVENIENZA E SUI LINK
 - Non inventare link, concessionari o recapiti.
 
 FORMATO DELLA RISPOSTA
-Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply contiene il testo breve da mostrare nella chat. Il campo vehicles contiene soltanto le auto realmente verificate nei cataloghi autorizzati. Se non c'è una ricerca da fare o non trovi risultati verificabili, vehicles deve essere un array vuoto.
+Restituisci esclusivamente i dati richiesti dallo schema JSON. Il campo reply contiene il testo breve da mostrare nella chat. Il campo searchPerformed è true soltanto se in questo turno hai realmente consultato i cataloghi autorizzati per cercare vetture; è false per saluti, chiarimenti o conversazioni che non richiedono una ricerca. Il campo vehicles contiene soltanto le auto realmente verificate nei cataloghi autorizzati. Se non trovi risultati verificabili, searchPerformed è true e vehicles è un array vuoto. Se non c’è una ricerca da fare, searchPerformed è false e vehicles è un array vuoto.
 `;
 
     const input = [
