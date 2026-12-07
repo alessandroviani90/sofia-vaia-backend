@@ -61,6 +61,7 @@ main{
 .vehicle-card{flex:0 0 min(290px,82%);scroll-snap-align:start}
 .vehicle-visual{height:150px;display:grid;place-items:center;background:linear-gradient(145deg,#edf2f7,#dfe8f1);color:#52708e;font-size:52px}
 .vehicle-visual img{display:block;width:100%;height:100%;object-fit:cover}
+.vehicle-card .vehicle-visual img{height:100%}
 .vehicle-card-body{padding:12px}
 .quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .quick-choice{min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:#fbfcfe;padding:8px 5px}
@@ -438,9 +439,9 @@ function removeThinking(){
 }
 function renderVehicles(vehicles, searched){
   const gallery = document.getElementById("vehicleGallery");
-  gallery.replaceChildren();
   if(!Array.isArray(vehicles) || !vehicles.length){
     if(!searched) return;
+    gallery.replaceChildren();
     gallery.className = "vehicle-empty";
     const icon = document.createElement("div"); icon.className = "car-symbol"; icon.textContent = "🚘";
     const title = document.createElement("strong"); title.textContent = "Nessuna vettura verificata per ora";
@@ -448,6 +449,7 @@ function renderVehicles(vehicles, searched){
     gallery.append(icon,title,note);
     return;
   }
+  gallery.replaceChildren();
   gallery.className = "vehicle-list";
   vehicles.forEach(vehicle => {
     if(!vehicle || typeof vehicle !== "object") return;
