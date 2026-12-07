@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142b47">
+<title>Sofia · VA.IA</title>
+<style>
+:root{
+  --navy:#142b47;--blue:#356b9b;--blue2:#244e78;--ink:#24364a;
+  --muted:#758397;--line:#e4ebf2;--pale:#f4f7fb;--gold:#e5c27b;
+  --white:#fff;--shadow:0 18px 55px rgba(20,43,69,.13);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;padding:22px;
+  background:radial-gradient(circle at 12% 8%,#e6edf6,transparent 34%),
+             linear-gradient(135deg,#f3f6fa,#e9eff6);
+  color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+button,textarea,select{font:inherit}
+.shell{
+  width:100%;max-width:1180px;min-height:min(850px,calc(100vh - 44px));
+  margin:auto;background:var(--white);border:1px solid #e6ecf3;
+  border-radius:26px;box-shadow:var(--shadow);overflow:hidden;
+  display:flex;flex-direction:column;
+}
+header{
+  background:linear-gradient(112deg,#142b47 0%,#21496f 65%,#2d5b83 100%);
+  color:white;padding:18px 25px;display:flex;align-items:center;gap:15px;
+  position:relative;overflow:hidden;
+}
+header:after{
+  content:"";position:absolute;width:260px;height:260px;border:1px solid #ffffff16;
+  border-radius:50%;right:100px;top:-180px;
+  box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff06;
+}
+.avatar{
+  width:58px;height:58px;border-radius:19px;border:1px solid #e7c77f99;
+  background:linear-gradient(145deg,#fff5e4,#ead8c4);display:grid;place-items:center;
+  font-size:30px;flex:none;box-shadow:0 5px 16px #07182b55;position:relative;z-index:1;
+}
+.brand{position:relative;z-index:1}
+.brand h1{font-size:25px;margin:0;font-weight:750;letter-spacing:.2px}
+.brand p{font-size:12px;margin:5px 0 0;color:#d4e1ee}
+.vaia{margin-left:auto;color:var(--gold);font-weight:800;letter-spacing:3px;font-size:15px;position:relative;z-index:1}
+main{
+  display:grid;grid-template-columns:minmax(0,1.12fr) minmax(360px,.88fr);
+  gap:18px;padding:20px;flex:1;min-height:0;
+}
+.left,.right{min-width:0;display:flex;flex-direction:column;gap:13px}
+.vehicle-stage{border:1px solid var(--line);border-radius:18px;padding:16px;background:linear-gradient(145deg,#fbfcfe,#f2f6fa);box-shadow:0 4px 16px rgba(24,49,76,.035)}
+.vehicle-stage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.vehicle-stage h2{font-size:15px;margin:0;color:var(--navy)}
+.vehicle-stage .sub{font-size:11px;color:var(--muted);margin:4px 0 0}
+.vehicle-empty{min-height:230px;border:1px dashed #cbd7e3;border-radius:15px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
+.vehicle-empty .car-symbol{font-size:48px;line-height:1;margin-bottom:12px;filter:grayscale(.15)}
+.vehicle-empty strong{color:var(--navy);font-size:14px;margin-bottom:6px}
+.vehicle-empty p{max-width:390px;font-size:12px;line-height:1.55;margin:0}
+.vehicle-list{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+.vehicle-card{flex:0 0 min(290px,82%);scroll-snap-align:start}
+.vehicle-visual{height:150px;display:grid;place-items:center;background:linear-gradient(145deg,#edf2f7,#dfe8f1);color:#52708e;font-size:52px}
+.vehicle-visual img{display:block;width:100%;height:100%;object-fit:cover}
+.vehicle-card .vehicle-visual img{height:100%}
+.vehicle-card-body{padding:12px}
+.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick-choice{min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:#fbfcfe;padding:8px 5px}
+.quick-choice .ico{font-size:25px;line-height:1}
+.quick-choice strong{font-size:11px}
+@media(max-width:850px){.vehicle-card{flex-basis:min(300px,86%)}.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.vehicle-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;min-width:0}
+.vehicle-card img{display:block;width:100%;height:160px;object-fit:cover;background:#edf1f5}
+.vehicle-card-body{padding:12px}
+.vehicle-card h3{font-size:14px;color:var(--navy);margin:0 0 7px}
+.vehicle-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.vehicle-meta span{font-size:10px;color:#52657b;background:#f1f5f9;border-radius:20px;padding:5px 7px}
+.vehicle-price{font-size:16px;font-weight:800;color:var(--blue2);margin:7px 0}
+.vehicle-description{font-size:11px;line-height:1.5;color:#68788b;margin:0}
+.thinking{align-self:flex-start;display:flex;align-items:center;gap:9px;padding:11px 14px;border:1px solid #e6edf4;border-radius:15px;border-bottom-left-radius:5px;background:#fff;color:#71849a;font-size:12px}
+.thinking-dots{display:inline-flex;gap:5px;align-items:center}
+.thinking-dots span{width:6px;height:6px;border-radius:50%;background:#6f91b4;opacity:.22;animation:think 2.4s infinite ease-in-out}
+.thinking-dots span:nth-child(2){animation-delay:.35s}.thinking-dots span:nth-child(3){animation-delay:.7s}
+@keyframes think{0%,55%,100%{opacity:.22;transform:translateY(0)}25%{opacity:.9;transform:translateY(-3px)}}
+.welcome{
+  background:linear-gradient(120deg,#f2f6fb,#f8fafc);border:1px solid var(--line);
+  border-radius:16px;padding:13px 16px;line-height:1.5;color:#52657b;font-size:13px;
+}
+.welcome strong{color:var(--navy);font-size:14px}
+#chat{
+  flex:1;height:470px;min-height:320px;max-height:650px;overflow:auto;
+  border:1px solid var(--line);border-radius:19px;padding:16px;
+  display:flex;flex-direction:column;gap:12px;
+  background:linear-gradient(180deg,#fbfcfe,#f8fafd);scroll-behavior:smooth;
+}
+.msg{
+  max-width:min(91%,680px);padding:12px 15px;border-radius:16px;line-height:1.56;
+  font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;
+  box-shadow:0 3px 10px rgba(27,48,78,.045);animation:appear .2s ease-out;
+}
+.msg.sofia{align-self:flex-start;background:#fff;border:1px solid #e6edf4;border-bottom-left-radius:5px}
+.msg.user{align-self:flex-end;background:#e8f1fa;border:1px solid #d8e6f4;border-bottom-right-radius:5px}
+.label{font-size:10px;font-weight:800;color:#71849a;margin-bottom:5px;letter-spacing:1px}
+.composer{border:1px solid var(--line);border-radius:17px;padding:11px;background:#fff;box-shadow:0 5px 18px rgba(24,49,76,.045)}
+textarea{
+  width:100%;height:62px;resize:vertical;min-height:50px;max-height:130px;
+  padding:12px 13px;border:1px solid #dfe7ef;border-radius:12px;
+  font-size:14px;color:var(--ink);outline:none;background:#fbfcfe;
+}
+textarea:focus{border-color:#8eaccb;box-shadow:0 0 0 3px #356b9b18;background:#fff}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+button{
+  border:1px solid #dce5ee;border-radius:11px;background:#fff;color:var(--ink);
+  padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;
+  transition:transform .15s,border-color .15s,background .15s;
+}
+button:hover{border-color:#9bb4ce;transform:translateY(-1px)}
+button:disabled{opacity:.48;cursor:not-allowed;transform:none}
+.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.primary:hover{background:var(--blue2);border-color:var(--blue2)}
+.voice{background:#fbf6eb;border-color:#eddfc2;color:#765c2c}
+.stop{margin-left:auto;background:#fff7f6;border-color:#f0ddda;color:#9a514b}
+.settings{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:8px}
+.settings select{max-width:230px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:11px}
+.settings button{border:0;background:transparent;color:var(--blue);padding:4px}
+.status{font-size:11px;color:var(--muted);min-height:16px;margin-top:6px;display:flex;align-items:center;gap:7px}
+#statusDot{width:7px;height:7px;border-radius:50%;background:#48a879;flex:none}
+.panel{
+  border:1px solid var(--line);border-radius:18px;padding:16px;background:#fff;
+  box-shadow:0 4px 16px rgba(24,49,76,.035);
+}
+.panel h2{font-size:15px;margin:0 0 6px;color:var(--navy)}
+.hint{font-size:12px;color:var(--muted);margin:0 0 13px;line-height:1.5}
+.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.choice{
+  padding:13px 9px;min-height:95px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:7px;text-align:center;background:#fbfcfe;
+}
+.choice .ico{font-size:27px;line-height:1}
+.choice strong{font-size:12px}
+.choice small{font-size:10px;color:var(--muted);font-weight:400}
+.choice.selected,.pill.selected{border-color:var(--blue);background:#edf4fc;color:var(--blue2);box-shadow:inset 0 0 0 1px var(--blue)}
+.pill-row{display:flex;flex-wrap:wrap;gap:7px}
+.pill{padding:9px 11px;font-size:11px}
+.research{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.field{border:1px solid var(--line);border-radius:11px;padding:10px;background:#fafbfd;min-height:62px}
+.field.full{grid-column:1/-1}
+.field .top{font-size:10px;color:var(--muted)}
+.field .value{font-size:12px;font-weight:750;margin-top:6px;overflow-wrap:anywhere}
+.field .empty{font-weight:400;color:#9aa5b3}
+footer{text-align:center;background:#f8fafc;color:#8995a4;font-size:10px;padding:11px;border-top:1px solid #edf1f5}
+.pulse{animation:pulse 2.8s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px #e7c77f28}}
+@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:850px){
+  body{padding:0;background:#fff}.shell{min-height:100vh;border:0;border-radius:0}
+  header{padding:14px 16px}.avatar{width:51px;height:51px;font-size:27px}
+  .brand h1{font-size:22px}.vaia{font-size:12px;letter-spacing:2px}
+  main{grid-template-columns:1fr;padding:12px;gap:12px}
+  .left{order:1}.right{order:2}
+  .vehicle-empty{min-height:180px}
+  #chat{height:42vh;min-height:270px;max-height:470px}
+}
+@media(max-width:430px){
+  .controls button{flex:1 1 calc(50% - 8px)}
+  .stop{margin-left:0}.settings select{max-width:170px}
+  .panel{padding:13px}.choice{min-height:88px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="avatar" id="avatar" aria-label="Sofia">👩🏻</div>
+  <div class="brand"><h1>Sofia</h1><p>La tua assistente virtuale · VA.IA</p></div>
+  <div class="vaia">VA.IA</div>
+</header>
+
+<main>
+<section class="left" aria-label="Risultati della ricerca">
+  <div class="vehicle-stage">
+    <div class="vehicle-stage-head">
+      <div>
+        <h2>Le vetture trovate</h2>
+        <p class="sub">Fotografie e schede degli annunci selezionati</p>
+      </div>
+      <span class="vaia" style="color:var(--blue);font-size:11px;letter-spacing:1px">VA.IA</span>
+    </div>
+    <div id="vehicleGallery" class="vehicle-empty" aria-live="polite">
+      <div class="car-symbol" aria-hidden="true">🚘</div>
+      <strong>Qui vedrai le automobili selezionate da Sofia</strong>
+      <p>Quando la ricerca restituirà gli annunci, appariranno qui le fotografie originali disponibili e una scheda sintetica con i dati verificati. Nessuna immagine sostitutiva.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Scelte rapide</h2>
+    <p class="hint">Le icone restano sempre disponibili. Puoi scegliere una categoria oppure descrivere liberamente ciò che cerchi nella chat.</p>
+    <div class="quick-grid" id="quickChoices">
+      <button class="quick-choice" type="button" data-message="Cerco una city car, piccola e agile."><span class="ico">🚗</span><strong>City car</strong></button>
+      <button class="quick-choice" type="button" data-message="Cerco una vettura compatta."><span class="ico">🚙</span><strong>Compatta</strong></button>
+      <button class="quick-choice" type="button" data-message="Cerco una berlina comoda."><span class="ico">🚘</span><strong>Berlina</strong></button>
+      <button class="quick-choice" type="button" data-message="Cerco un SUV."><span class="ico">🛻</span><strong>SUV</strong></button>
+      <button class="quick-choice" type="button" data-message="Cerco una familiare spaziosa per la famiglia."><span class="ico">🚐</span><strong>Familiare</strong></button>
+      <button class="quick-choice" type="button" data-message="Cerco una station wagon spaziosa per viaggiare."><span class="ico">🚙</span><strong>Station wagon</strong></button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>La tua ricerca</h2>
+    <p class="hint">Riepilogo delle preferenze espresse nella conversazione.</p>
+    <div class="research">
+      <div class="field"><div class="top">🏷️ Marca</div><div class="value empty" id="v-brand">Da definire</div></div>
+      <div class="field"><div class="top">🚗 Modello</div><div class="value empty" id="v-model">Da definire</div></div>
+      <div class="field"><div class="top">📅 Anno</div><div class="value empty" id="v-year">Da definire</div></div>
+      <div class="field"><div class="top">🛣️ Chilometri</div><div class="value empty" id="v-km">Da definire</div></div>
+      <div class="field full"><div class="top">💶 Budget</div><div class="value empty" id="v-price">Da definire</div></div>
+    </div>
+  </div>
+</section>
+
+<aside class="right" aria-label="Conversazione con Sofia">
+  <div class="welcome"><strong>Parla con Sofia</strong><br>Puoi scrivere, parlare oppure scegliere le icone nell'area delle vetture.</div>
+  <div id="chat" aria-live="polite">
+    <div class="msg sofia"><div class="label">SOFIA</div>
+      Ciao! Sono Sofia. Raccontami che auto cerchi, anche con poche parole: userò le informazioni che mi dai e ti chiederò soltanto ciò che serve.
+    </div>
+  </div>
+  <div class="composer">
+    <textarea id="message" placeholder="Scrivi qui il tuo messaggio..." aria-label="Scrivi un messaggio"></textarea>
+    <div class="controls">
+      <button class="primary" id="send" type="button">Invia</button>
+      <button class="voice" id="mic" type="button">🎙 Parla con Sofia</button>
+      <button class="stop" id="stopVoice" type="button">■ Ferma voce</button>
+      <button id="reset" type="button">Nuova chat</button>
+    </div>
+    <div class="settings">
+      <label for="voiceSelect">Voce di Sofia:</label>
+      <select id="voiceSelect"><option value="">Caricamento voci...</option></select>
+      <button id="testVoice" type="button">Ascolta prova</button>
+    </div>
+    <div class="status" id="status"><span id="statusDot"></span><span id="statusText">Sofia è pronta.</span></div>
+  </div>
+</aside>
+</main>
+<footer>VA.IA · Sofia · Assistente virtuale per la ricerca di auto usate</footer>
+</div>
+
+<script>
+"use strict";
+
+// Collegamento già esistente: questa pagina usa il laboratorio, non modifica il backend.
+const BACKEND = "https://sofia-vaia.onrender.com";
+const ENDPOINT = "/api/lab-sofia";
+
+const chat = document.getElementById("chat");
+const messageBox = document.getElementById("message");
+const avatar = document.getElementById("avatar");
+const voiceSelect = document.getElementById("voiceSelect");
+let sessionId = makeSessionId();
+let busy = false;
+let selectedVoice = null;
+let recognition = null;
+
+function makeSessionId(){
+  return "sofia-chat-" + Date.now() + "-" + Math.random().toString(36).slice(2,10);
+}
+function setStatus(text){
+  document.getElementById("statusText").textContent = text;
+}
+function normalizeMarkdown(raw){
+  let value = String(raw || "");
+  // Alcune risposte arrivano con i caratteri Markdown preceduti da backslash.
+  value = value.replace(/\\([*_~`\[\]()])/g, "$1");
+  // Ripara il formato annidato dei link restituito occasionalmente dal modello.
+  value = value.replace(/\(\[([^\]]+)\]\(\[?(https?:\/\/[^\]\s)]+)\]\(https?:\/\/[^)]+\)\)\)/g,
+    (_, label, url) => `[${label}](${url})`);
+  return value;
+}
+function appendInline(parent, source){
+  const token = /(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(\*\*|__)(.+?)\4|\*(.+?)\*)/g;
+  let last = 0, match;
+  while((match = token.exec(source))){
+    if(match.index > last) parent.appendChild(document.createTextNode(source.slice(last, match.index)));
+    if(match[3]){
+      try{
+        const url = new URL(match[3]);
+        if(url.protocol === "http:" || url.protocol === "https:"){
+          const a = document.createElement("a");
+          a.href = url.href; a.textContent = match[2]; a.target = "_blank"; a.rel = "noopener noreferrer";
+          parent.appendChild(a);
+        }else parent.appendChild(document.createTextNode(match[0]));
+      }catch(e){ parent.appendChild(document.createTextNode(match[0])); }
+    }else if(match[5]){
+      const strong = document.createElement("strong"); strong.textContent = match[5]; parent.appendChild(strong);
+    }else if(match[6]){
+      const em = document.createElement("em"); em.textContent = match[6]; parent.appendChild(em);
+    }
+    last = token.lastIndex;
+  }
+  if(last < source.length) parent.appendChild(document.createTextNode(source.slice(last)));
+}
+function renderReply(parent, raw){
+  const normalized = normalizeMarkdown(raw);
+  normalized.split(/\r?\n/).forEach((line, index) => {
+    if(index) parent.appendChild(document.createElement("br"));
+    const item = line.match(/^\s*(?:[-•]|\d+[.)])\s+(.*)$/);
+    appendInline(parent, item ? "• " + item[1] : line);
+  });
+}
+function addMessage(who, text, kind){
+  const bubble = document.createElement("div");
+  bubble.className = "msg " + kind;
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = who.toUpperCase();
+  const content = document.createElement("div");
+  renderReply(content, text);
+  bubble.append(label, content);
+  chat.appendChild(bubble);
+  chat.scrollTop = chat.scrollHeight;
+  return bubble;
+}
+function setResearch(id, value){
+  if(!value) return;
+  const el = document.getElementById(id);
+  el.textContent = value;
+  el.classList.remove("empty");
+}
+function updateResearch(text){
+  const s = String(text || "");
+  const year = s.match(/\b(19[89]\d|20[0-2]\d)\b/);
+  if(year) setResearch("v-year", year[0]);
+  const km = s.match(/\b(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})\s*(?:km|chilometri)\b/i);
+  if(km) setResearch("v-km", km[1].replace(/\s/g," ") + " km");
+  const price = s.match(/(?:€\s*)?(\d{1,3}(?:[.\s]\d{3})+|\d{3,6})\s*(?:€|euro)\b/i);
+  if(price) setResearch("v-price", price[1] + " €");
+  const brands = ["Alfa Romeo","Volkswagen","Citroën","Škoda","Mercedes","Fiat","Toyota","Ford","Renault","Peugeot","Opel","Dacia","Jeep","Audi","BMW","Hyundai","Kia","Nissan","Honda","Suzuki","Mazda","Volvo","Seat","Cupra","Tesla","Lancia"];
+  const found = brands.find(b => new RegExp("\\b" + b.replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "\\b","i").test(s));
+  if(found) setResearch("v-brand", found);
+  const models = ["Panda","Ypsilon","T-Cross","Tiguan","Golf","Polo","Captur","Clio","Puma","Fiesta","Focus","Corsa","Mokka","Yaris","Aygo","Qashqai","Juke","Duster","Renegade","T-Roc","Tipo","500"];
+  const foundModel = models.find(m => new RegExp("\\b" + m.replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "\\b","i").test(s));
+  if(foundModel) setResearch("v-model", foundModel);
+}
+
+function availableVoices(){
+  if(!("speechSynthesis" in window)) return;
+  const voices = speechSynthesis.getVoices();
+  const italian = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith("it"));
+  const list = italian.length ? italian : voices;
+  const previous = voiceSelect.value;
+  voiceSelect.innerHTML = "";
+  list.forEach(v => {
+    const option = document.createElement("option");
+    option.value = String(voices.indexOf(v));
+    option.textContent = v.name + " · " + v.lang;
+    voiceSelect.appendChild(option);
+  });
+  if(!list.length) return;
+  const preferred = list.find(v => /female|fem|elsa|cosetta|lucia|alice|paola|silvia/i.test(v.name)) || list[0];
+  const preferredIndex = String(voices.indexOf(preferred));
+  voiceSelect.value = list.some(v => String(voices.indexOf(v)) === previous) ? previous : preferredIndex;
+  selectedVoice = voices[Number(voiceSelect.value)];
+}
+if("speechSynthesis" in window){
+  availableVoices();
+  speechSynthesis.onvoiceschanged = availableVoices;
+}
+voiceSelect.addEventListener("change", () => {
+  const voices = speechSynthesis.getVoices();
+  selectedVoice = voices[Number(voiceSelect.value)] || null;
+});
+
+function cleanForVoice(text){
+  return normalizeMarkdown(String(text || ""))
+    .replace(/^\s*(?:[-•*]|\d+[.)])\s+/gm, "")
+    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    // Trasforma i separatori delle migliaia in una forma più naturale per la voce.
+    .replace(/\b(\d{1,3})(?:\.(\d{3}))+\b/g, (whole) => {
+      const number = Number(whole.replace(/\./g, ""));
+      const thousands = Math.floor(number / 1000);
+      const remainder = number % 1000;
+      return remainder ? `${thousands} mila ${remainder}` : `${thousands} mila`;
+    })
+    .replace(/!\[[^\]]*\]\([^)]*\)/g," ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1")
+    .replace(/https?:\/\/\S+|www\.\S+/gi," ")
+    .replace(/```[\s\S]*?```/g," ")
+    .replace(/`([^`]*)`/g,"$1")
+    .replace(/<\/?[^>]+>/g," ")
+    .replace(/^\s{0,3}#{1,6}\s*/gm,"")
+    .replace(/[*_~>|{}\[\]]/g," ")
+    .replace(/[“”"']/g," ")
+    .replace(/[;:]+/g,", ")
+    .replace(/[!?]+/g,", ")
+    .replace(/\.{2,}|…+/g,", ")
+    .replace(/\s*\.\s*/g,", ")
+    .replace(/[€]/g," euro ")
+    .replace(/\bkm\b/gi," chilometri ")
+    .replace(/\bSUV\b/gi," esse vu ")
+    .replace(/\s+/g," ")
+    .trim();
+}
+function speak(text){
+  if(!("speechSynthesis" in window)) return;
+  const spoken = cleanForVoice(text);
+  if(!spoken) return;
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(spoken);
+  utterance.lang = "it-IT";
+  if(selectedVoice) utterance.voice = selectedVoice;
+  utterance.rate = .96;
+  utterance.pitch = 1.05;
+  utterance.volume = 1;
+  utterance.onstart = () => avatar.classList.add("pulse");
+  utterance.onend = utterance.onerror = () => avatar.classList.remove("pulse");
+  speechSynthesis.speak(utterance);
+}
+
+async function addThinking(){
+  const bubble = document.createElement("div");
+  bubble.className = "thinking";
+  bubble.id = "sofiaThinking";
+  const label = document.createElement("span");
+  label.textContent = "Sofia sta pensando";
+  const dots = document.createElement("span");
+  dots.className = "thinking-dots";
+  dots.setAttribute("aria-hidden", "true");
+  for(let i=0;i<3;i++) dots.appendChild(document.createElement("span"));
+  bubble.append(label,dots);
+  chat.appendChild(bubble);
+  chat.scrollTop = chat.scrollHeight;
+}
+function removeThinking(){
+  const bubble = document.getElementById("sofiaThinking");
+  if(bubble) bubble.remove();
+}
+function renderVehicles(vehicles, searched){
+  const gallery = document.getElementById("vehicleGallery");
+  if(!Array.isArray(vehicles) || !vehicles.length){
+    if(!searched) return;
+    gallery.replaceChildren();
+    gallery.className = "vehicle-empty";
+    const icon = document.createElement("div"); icon.className = "car-symbol"; icon.textContent = "🚘";
+    const title = document.createElement("strong"); title.textContent = "Nessuna vettura verificata per ora";
+    const note = document.createElement("p"); note.textContent = "Sofia non ha trovato annunci che possa confermare nei cataloghi autorizzati. Puoi modificare un criterio o ampliare la ricerca.";
+    gallery.append(icon,title,note);
+    return;
+  }
+  gallery.replaceChildren();
+  gallery.className = "vehicle-list";
+  vehicles.forEach(vehicle => {
+    if(!vehicle || typeof vehicle !== "object") return;
+    const card = document.createElement("article"); card.className = "vehicle-card";
+    const visual = document.createElement("div"); visual.className = "vehicle-visual";
+    const imageUrl = vehicle.image || vehicle.photo || (Array.isArray(vehicle.images) ? vehicle.images[0] : "");
+    if(typeof imageUrl === "string" && /^https:\/\//i.test(imageUrl)){
+      const img = document.createElement("img");
+      img.src = imageUrl; img.alt = vehicle.title || [vehicle.brand,vehicle.model].filter(Boolean).join(" ") || "Fotografia originale dell'annuncio";
+      img.loading = "lazy";
+      img.onerror = () => { visual.replaceChildren(); visual.textContent = "🚘"; };
+      visual.appendChild(img);
+    }else{
+      visual.textContent = "🚘";
+      visual.setAttribute("aria-label","Fotografia non disponibile; icona identificativa della vettura");
+    }
+    card.appendChild(visual);
+    const body = document.createElement("div"); body.className = "vehicle-card-body";
+    const title = document.createElement("h3");
+    title.textContent = vehicle.title || [vehicle.brand,vehicle.model].filter(Boolean).join(" ") || "Vettura selezionata";
+    body.appendChild(title);
+    const meta = document.createElement("div"); meta.className = "vehicle-meta";
+    [[vehicle.year,"Anno"],[vehicle.km,"km"],[vehicle.fuel,"Alimentazione"],[vehicle.transmission,"Cambio"]].forEach(([value,label])=>{
+      if(value !== undefined && value !== null && String(value).trim()){
+        const tag=document.createElement("span"); tag.textContent=label+": "+value; meta.appendChild(tag);
+      }
+    });
+    if(meta.childElementCount) body.appendChild(meta);
+    if(vehicle.price !== undefined && vehicle.price !== null && String(vehicle.price).trim()){
+      const price=document.createElement("div"); price.className="vehicle-price";
+      price.textContent=String(vehicle.price).includes("€")?String(vehicle.price):String(vehicle.price)+" €"; body.appendChild(price);
+    }
+    if(vehicle.description){const desc=document.createElement("p");desc.className="vehicle-description";desc.textContent=vehicle.description;body.appendChild(desc)}
+    card.appendChild(body); gallery.appendChild(card);
+  });
+  if(!gallery.childElementCount){
+    gallery.className="vehicle-empty";
+    gallery.textContent="Nessuna scheda vettura verificabile disponibile.";
+  }
+}
+
+async function sendText(raw){
+  const message = String(raw || "").trim();
+  if(!message || busy) return false;
+  busy = true;
+  document.getElementById("send").disabled = true;
+  messageBox.value = "";
+  addMessage("Tu", message, "user");
+  updateResearch(message);
+  setStatus("Sofia sta pensando...");
+  addThinking();
+  try{
+    const response = await fetch(BACKEND + ENDPOINT, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message, sessionId})
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.error || "Errore HTTP " + response.status);
+    if(!data.reply) throw new Error("Il server non ha restituito una risposta.");
+    removeThinking();
+    addMessage("Sofia", data.reply, "sofia");
+    renderVehicles(Array.isArray(data.vehicles) ? data.vehicles : [], data.searchPerformed === true);
+    updateResearch(data.reply);
+    setStatus("Sofia ha risposto.");
+    speak(data.reply);
+    return true;
+  }catch(error){
+    removeThinking();
+    setStatus("Problema di collegamento: " + error.message);
+    addMessage("Sistema","Non sono riuscita a raggiungere Sofia. Controlla la connessione e riprova.","sofia");
+    return false;
+  }finally{
+    removeThinking();
+    busy = false;
+    document.getElementById("send").disabled = false;
+    messageBox.focus();
+  }
+}
+function sendMessage(){ sendText(messageBox.value); }
+document.getElementById("send").addEventListener("click", sendMessage);
+messageBox.addEventListener("keydown", event => {
+  if(event.key === "Enter" && !event.shiftKey){
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+document.querySelectorAll(".quick-choice").forEach(button => {
+  button.addEventListener("click", () => {
+    if(busy) return;
+    document.querySelectorAll(".quick-choice").forEach(item => item.classList.remove("selected"));
+    button.classList.add("selected");
+    sendText(button.dataset.message || button.textContent.trim());
+  });
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  if(recognition){try{recognition.stop()}catch(e){}}
+  avatar.classList.remove("pulse");
+  sessionId = makeSessionId();
+  chat.replaceChildren();
+  const gallery = document.getElementById("vehicleGallery");
+  gallery.className = "vehicle-empty";
+  gallery.innerHTML = '<div class="car-symbol" aria-hidden="true">🚘</div><strong>Qui vedrai le automobili selezionate da Sofia</strong><p>Quando la ricerca restituirà gli annunci, appariranno qui le fotografie originali disponibili e una scheda sintetica con i dati verificati. Nessuna immagine sostitutiva.</p>';
+  addMessage("Sofia","Ciao! Sono Sofia. Raccontami che auto cerchi, anche con poche parole: userò le informazioni che mi dai e ti chiederò soltanto ciò che serve.","sofia");
+  document.querySelectorAll(".quick-choice").forEach(item => item.classList.remove("selected"));
+  ["brand","model","year","km","price"].forEach(key => {
+    const el = document.getElementById("v-" + key);
+    el.textContent = "Da definire";
+    el.classList.add("empty");
+  });
+  setStatus("Nuova conversazione pronta.");
+  messageBox.focus();
+});
+document.getElementById("stopVoice").addEventListener("click", () => {
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  avatar.classList.remove("pulse");
+  setStatus("Voce interrotta.");
+});
+document.getElementById("testVoice").addEventListener("click", () => {
+  speak("Ciao! Sono Sofia. Piacere di conoscerti. Come posso aiutarti?");
+});
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(SpeechRecognition){
+  recognition = new SpeechRecognition();
+  recognition.lang = "it-IT";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.onstart = () => {
+    document.getElementById("mic").textContent = "🎙 Ti ascolto...";
+    setStatus("Ti ascolto...");
+  };
+  recognition.onresult = event => {
+    let transcript = "";
+    for(let i=event.resultIndex;i<event.results.length;i++) transcript += event.results[i][0].transcript;
+    messageBox.value = transcript;
+    if(event.results[event.results.length-1].isFinal){
+      setStatus("Ho capito. Invio il messaggio...");
+      sendText(transcript);
+    }
+  };
+  recognition.onerror = event => setStatus("Microfono: " + event.error + ". Puoi scrivere il messaggio.");
+  recognition.onend = () => document.getElementById("mic").textContent = "🎙 Parla con Sofia";
+  document.getElementById("mic").addEventListener("click", () => {
+    try{
+      if("speechSynthesis" in window) speechSynthesis.cancel();
+      recognition.start();
+    }catch(error){setStatus("Il microfono è già attivo o non disponibile.");}
+  });
+}else{
+  document.getElementById("mic").disabled = true;
+  document.getElementById("mic").title = "Il riconoscimento vocale non è supportato da questo browser.";
+  setStatus("Microfono non disponibile in questo browser. Puoi usare la chat scritta.");
+}
+</script>
+</body>
+</html>
