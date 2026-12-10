@@ -793,6 +793,8 @@ app.post("/api/lab-sofia", async (req, res) => {
       "GESTIONE DELLA RICERCA E DEI RISULTATI\n" +
       "- Imposta searchPerformed=true soltanto quando il messaggio corrente richiede una nuova ricerca di annunci.\n" +
       "- Imposta searchPerformed=false per saluti, domande di chiarimento, dettagli, confronti o approfondimenti sulle vetture già presentate.\n" +
+      "- Se il cliente ripete o riformula la stessa richiesta con gli stessi filtri già cercati nella sessione, riutilizza i risultati precedenti e imposta searchPerformed=false.\n" +
+      "- Avvia una nuova ricerca soltanto se cambiano i criteri (modello, budget, località, raggio o caratteristiche) oppure se il cliente chiede esplicitamente di aggiornare/rifare la ricerca.\n" +
       "- Quando searchPerformed=false, non cercare nuove auto e non sostituire né modificare l’elenco precedente.\n" +
       "- Quando searchPerformed=true, restituisci soltanto i nuovi annunci verificati per la nuova richiesta. Se non trovi corrispondenze, restituisci vehicles=[]: il server azzererà i risultati precedenti.\n\n" +
       "FORMATO DELLA RISPOSTA\n" +
@@ -918,30 +920,30 @@ app.post("/api/lab-sofia", async (req, res) => {
       )
       .slice(0, 8);
 
-    const freshVehicles = await Promise.all(verifiedCandidates.map(async vehicle => ({
-      id: getStableSofiaVehicleId(vehicle.sourceUrl),
-      title: vehicle.title.trim(),
-      brand: vehicle.brand.trim(),
-      model: vehicle.model.trim(),
-      version: String(vehicle.version || "").trim(),
-      year: vehicle.year,
-      km: vehicle.km,
-      fuel: String(vehicle.fuel || "").trim(),
-      price: vehicle.price,
-      description: String(vehicle.description || "").trim(),
-      // Le immagini provengono soltanto dalla pagina originale dell'annuncio.
-      images: await fetchSofiaListingPhotos(vehicle.sourceUrl)
-    })));
-
     const searchPerformed = result.searchPerformed === true;
     let vehicles;
 
     if (searchPerformed) {
+      // Recupera le foto soltanto per una nuova ricerca effettiva.
+      vehicles = await Promise.all(verifiedCandidates.map(async vehicle => ({
+        id: getStableSofiaVehicleId(vehicle.sourceUrl),
+        title: vehicle.title.trim(),
+        brand: vehicle.brand.trim(),
+        model: vehicle.model.trim(),
+        version: String(vehicle.version || "").trim(),
+        year: vehicle.year,
+        km: vehicle.km,
+        fuel: String(vehicle.fuel || "").trim(),
+        price: vehicle.price,
+        description: String(vehicle.description || "").trim(),
+        // Le immagini provengono soltanto dalla pagina originale dell'annuncio.
+        images: await fetchSofiaListingPhotos(vehicle.sourceUrl)
+      })));
+
       // Una nuova ricerca sostituisce i risultati precedenti, anche quando non trova nulla.
-      vehicles = freshVehicles;
       sofiaLabResults.set(sessionId, vehicles);
     } else {
-      // Un approfondimento mantiene esattamente le schede già mostrate.
+      // Un approfondimento o la ripetizione degli stessi filtri mantiene le schede già mostrate.
       vehicles = sofiaLabResults.get(sessionId) || [];
     }
 
