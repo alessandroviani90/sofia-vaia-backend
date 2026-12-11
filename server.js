@@ -6,6 +6,7 @@ import {
   markEmailAsProcessed
 } from "./gmail.js";
 import express from "express";
+import { createHash } from "node:crypto";
 import powerSell from "./data/powersell.js";
 import auto, { fontiWeb } from "./data/auto.js";
 import { google } from "googleapis";
@@ -590,6 +591,8 @@ app.get("/api/dealers/:id", (req, res) => {
 });
 
 const sofiaLabHistory = new Map();
+// Ultimi risultati verificati per sessione: gli approfondimenti non rifanno la ricerca.
+const sofiaLabResults = new Map();
 
 const SOFIA_SERVER_BEHAVIOR = `
 IDENTITÀ E COMPORTAMENTO GENERALE
@@ -642,6 +645,14 @@ const SOFIA_ALLOWED_LISTING_DOMAINS = [
   "subito.it"
 ];
 
+function getStableSofiaVehicleId(rawUrl) {
+  const url = new URL(rawUrl);
+  url.search = "";
+  url.hash = "";
+  const canonicalUrl = url.toString().replace(/\/$/, "");
+  return "vaia-" + createHash("sha256").update(canonicalUrl).digest("hex").slice(0, 20);
+}
+
 function isAllowedSofiaListingUrl(rawUrl) {
   try {
     const url = new URL(rawUrl);
@@ -679,28 +690,56 @@ async function fetchSofiaListingPhotos(rawUrl) {
     }
 
     const html = (await response.text()).slice(0, 2000000);
-    const tags = html.match(/<meta\b[^>]*>/gi) || [];
     const photos = [];
 
-    for (const tag of tags) {
-      const key = tag.match(/\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i)?.[1] || "";
-      if (!/^(og:image|og:image:url|twitter:image|image)$/i.test(key.trim())) continue;
-
-      const value = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
-      if (!value) continue;
-
-      const candidate = value.replace(/&amp;/g, "&").trim();
+    const addPhoto = value => {
+      if (typeof value !== "string" || !value.trim()) return;
       try {
-        const imageUrl = new URL(candidate, response.url);
+        const imageUrl = new URL(value.replace(/&amp;/g, "&").trim(), response.url);
         if (imageUrl.protocol === "https:" && !photos.includes(imageUrl.href)) {
           photos.push(imageUrl.href);
         }
       } catch {
         // Ignora URL immagine non validi.
       }
+    };
+
+    // Metadati social della pagina originale.
+    const tags = html.match(/<meta\b[^>]*>/gi) || [];
+    for (const tag of tags) {
+      const key = tag.match(/\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i)?.[1] || "";
+      if (!/^(og:image|og:image:url|twitter:image|image)$/i.test(key.trim())) continue;
+      const value = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
+      addPhoto(value);
     }
 
-    return photos.slice(0, 5);
+    // Alcuni portali pubblicano le immagini dell'annuncio nei dati strutturati JSON-LD.
+    const scripts = html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
+    const collectImages = (value, insideImageField = false) => {
+      if (typeof value === "string") {
+        if (insideImageField) addPhoto(value);
+        return;
+      }
+      if (Array.isArray(value)) {
+        for (const item of value) collectImages(item, insideImageField);
+        return;
+      }
+      if (!value || typeof value !== "object") return;
+      for (const [key, nested] of Object.entries(value)) {
+        collectImages(nested, insideImageField || /^(image|images|thumbnailUrl|contentUrl)$/i.test(key));
+      }
+    };
+
+    for (const script of scripts) {
+      const jsonText = script.replace(/^<script\b[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
+      try {
+        collectImages(JSON.parse(jsonText));
+      } catch {
+        // Un blocco JSON-LD non valido non interrompe il recupero delle altre foto.
+      }
+    }
+
+    return photos.slice(0, 8);
   } catch (error) {
     console.warn("Foto annuncio non recuperabili:", error.message);
     return [];
@@ -751,6 +790,13 @@ app.post("/api/lab-sofia", async (req, res) => {
       "- I dati del venditore e il link dell'annuncio potranno essere comunicati soltanto dopo che il cliente ha scelto una vettura, " +
       "ha chiesto esplicitamente di visionarla o essere contattato e ha fornito nominativo, provenienza e telefono.\n" +
       "- Non inventare recapiti o riferimenti e non anticipare la provenienza dell'annuncio.\n\n" +
+      "GESTIONE DELLA RICERCA E DEI RISULTATI\n" +
+      "- Imposta searchPerformed=true soltanto quando il messaggio corrente richiede una nuova ricerca di annunci.\n" +
+      "- Imposta searchPerformed=false per saluti, domande di chiarimento, dettagli, confronti o approfondimenti sulle vetture già presentate.\n" +
+      "- Se il cliente ripete o riformula la stessa richiesta con gli stessi filtri già cercati nella sessione, riutilizza i risultati precedenti e imposta searchPerformed=false.\n" +
+      "- Avvia una nuova ricerca soltanto se cambiano i criteri (modello, budget, località, raggio o caratteristiche) oppure se il cliente chiede esplicitamente di aggiornare/rifare la ricerca.\n" +
+      "- Quando searchPerformed=false, non cercare nuove auto e non sostituire né modificare l’elenco precedente.\n" +
+      "- Quando searchPerformed=true, restituisci soltanto i nuovi annunci verificati per la nuova richiesta. Se non trovi corrispondenze, restituisci vehicles=[]: il server azzererà i risultati precedenti.\n\n" +
       "FORMATO DELLA RISPOSTA\n" +
       "- Scrivi una risposta naturale, breve e utile per il cliente.\n" +
       "- L'elenco strutturato deve contenere soltanto vetture verificate e giudicate meritevoli di proposta.\n" +
@@ -763,6 +809,7 @@ app.post("/api/lab-sofia", async (req, res) => {
       additionalProperties: false,
       properties: {
         reply: { type: "string" },
+        searchPerformed: { type: "boolean" },
         vehicles: {
           type: "array",
           maxItems: 12,
@@ -790,7 +837,7 @@ app.post("/api/lab-sofia", async (req, res) => {
           }
         }
       },
-      required: ["reply", "vehicles"]
+      required: ["reply", "searchPerformed", "vehicles"]
     };
 
     const input = [
@@ -873,30 +920,42 @@ app.post("/api/lab-sofia", async (req, res) => {
       )
       .slice(0, 8);
 
-    const vehicles = await Promise.all(verifiedCandidates.map(async vehicle => ({
-      id: String(vehicle.id || ""),
-      title: vehicle.title.trim(),
-      brand: vehicle.brand.trim(),
-      model: vehicle.model.trim(),
-      version: String(vehicle.version || "").trim(),
-      year: vehicle.year,
-      km: vehicle.km,
-      fuel: String(vehicle.fuel || "").trim(),
-      price: vehicle.price,
-      description: String(vehicle.description || "").trim(),
-      // Le immagini arrivano solo dai metadati della pagina originale, mai da foto simili.
-      images: await fetchSofiaListingPhotos(vehicle.sourceUrl)
-    })));
+    const searchPerformed = result.searchPerformed === true;
+    let vehicles;
+
+    if (searchPerformed) {
+      // Recupera le foto soltanto per una nuova ricerca effettiva.
+      vehicles = await Promise.all(verifiedCandidates.map(async vehicle => ({
+        id: getStableSofiaVehicleId(vehicle.sourceUrl),
+        title: vehicle.title.trim(),
+        brand: vehicle.brand.trim(),
+        model: vehicle.model.trim(),
+        version: String(vehicle.version || "").trim(),
+        year: vehicle.year,
+        km: vehicle.km,
+        fuel: String(vehicle.fuel || "").trim(),
+        price: vehicle.price,
+        description: String(vehicle.description || "").trim(),
+        // Le immagini provengono soltanto dalla pagina originale dell'annuncio.
+        images: await fetchSofiaListingPhotos(vehicle.sourceUrl)
+      })));
+
+      // Una nuova ricerca sostituisce i risultati precedenti, anche quando non trova nulla.
+      sofiaLabResults.set(sessionId, vehicles);
+    } else {
+      // Un approfondimento o la ripetizione degli stessi filtri mantiene le schede già mostrate.
+      vehicles = sofiaLabResults.get(sessionId) || [];
+    }
 
     history.push(
       { role: "user", content: message.trim() },
-      { role: "assistant", content: JSON.stringify({ reply, vehicles }) }
+      { role: "assistant", content: JSON.stringify({ reply, searchPerformed, vehicles }) }
     );
 
     if (history.length > 20) history = history.slice(-20);
     sofiaLabHistory.set(sessionId, history);
 
-    return res.json({ reply, vehicles });
+    return res.json({ reply, searchPerformed, vehicles });
 
   } catch (error) {
     console.error("Errore Sofia Lab:", error);
