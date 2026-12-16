@@ -1,5 +1,8 @@
+import "dotenv/config";
+import { Pool } from "pg";
+
 import {
-  createGmail,
+    createGmail,
   readPendingEmails,
   sendReply,
   ensureSofiaProcessedLabel,
@@ -13,6 +16,14 @@ import { google } from "googleapis";
 import { SOFIA_CORE } from "./sofia-core.js";
 import { SOFIA_MAIL_CORE } from "./mail-core.js";
 import dealers from "./dealers.js";
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
+pool.query("SELECT NOW()")
+  .then(() => console.log("✅ CONNESSIONE NEON OK"))
+  .catch(err => console.error("❌ ERRORE NEON:", err.message));
 
 const app = express();
 
