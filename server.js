@@ -966,7 +966,14 @@ app.post("/api/lab-sofia", async (req, res) => {
     if (history.length > 20) history = history.slice(-20);
     sofiaLabHistory.set(sessionId, history);
 
-    return res.json({ reply, searchPerformed, vehicles });
+    // Compatibilità con Sofia_V1.html: la vetrina attuale mostra una scheda singola.
+    // Manteniamo anche 'vehicles' per non perdere l'elenco completo dei risultati.
+    return res.json({
+      reply,
+      searchPerformed,
+      vehicles,
+      vehicle: vehicles[0] || null
+    });
 
   } catch (error) {
     console.error("Errore Sofia Lab:", error);
