@@ -763,57 +763,71 @@ app.post("/api/lab-sofia", async (req, res) => {
 
     if (typeof message !== "string" || !message.trim() ||
         typeof sessionId !== "string" || !sessionId.trim()) {
-      return res.status(400).json({
-        error: "Servono message e sessionId."
-      });
+      return res.status(400).json({ error: "Servono message e sessionId." });
     }
 
+    // FONTE PRIMARIA: annunci realmente presenti in Neon.
+    const dbResult = await pool.query(
+      "SELECT l.id AS listing_id, l.source_url, l.price_eur, l.mileage_km, l.photo_url, l.status, " +
+      "v.brand, v.model, v.version, v.fuel, v.transmission, v.registration_year, v.registration_month, " +
+      "v.power_cv, v.power_kw, d.city AS dealer_city, d.province AS dealer_province " +
+      "FROM listings l " +
+      "JOIN vehicles v ON v.id = l.vehicle_id " +
+      "JOIN dealers d ON d.id = l.dealer_id " +
+      "WHERE LOWER(TRIM(COALESCE(l.status, ''))) = 'active' " +
+      "ORDER BY l.price_eur NULLS LAST, l.updated_at DESC NULLS LAST LIMIT 100"
+    );
+
+    // Escludiamo URL non sicuri o fuori dai portali ammessi.
+    const dbVehicles = dbResult.rows
+      .filter(row =>
+        row.source_url &&
+        isAllowedSofiaListingUrl(row.source_url) &&
+        row.brand && row.model
+      )
+      .map(row => ({
+        listingId: String(row.listing_id),
+        brand: String(row.brand),
+        model: String(row.model),
+        version: String(row.version || ""),
+        fuel: String(row.fuel || ""),
+        transmission: String(row.transmission || ""),
+        year: row.registration_year == null ? null : Number(row.registration_year),
+        month: row.registration_month == null ? null : Number(row.registration_month),
+        km: row.mileage_km == null ? null : Number(row.mileage_km),
+        price: row.price_eur == null ? null : Number(row.price_eur),
+        powerCv: row.power_cv == null ? null : Number(row.power_cv),
+        powerKw: row.power_kw == null ? null : Number(row.power_kw),
+        city: String(row.dealer_city || ""),
+        province: String(row.dealer_province || ""),
+        photoUrl: typeof row.photo_url === "string" && /^https:\/\//i.test(row.photo_url)
+          ? row.photo_url
+          : null
+      }));
+
     let history = sofiaLabHistory.get(sessionId) || [];
+    const previousVehicles = sofiaLabResults.get(sessionId) || [];
 
     const systemLab = SOFIA_SERVER_BEHAVIOR + "\n\n" +
       SOFIA_CORE + "\n\n" +
-      "CATALOGHI ESTERNI AUTORIZZATI\n" +
-      JSON.stringify(fontiWeb) + "\n\n" +
-      "I sette operatori autorizzati sono Ferri Auto, ZL Motors, Brama Auto, Privacar Padova Ovest, " +
-      "Effettoauto, Garage66 e Auto Vi. Verifica il venditore dell’annuncio rispetto a questo elenco.\n\n" +
-      "REGOLE VINCOLANTI DI RICERCA E VALUTAZIONE DELLE VETTURE\n" +
-      "- Cerca esclusivamente negli annunci riconducibili ai sette indirizzi autorizzati qui sopra. " +
-      "Non usare altri concessionari o venditori, anche se compaiono nei risultati del motore di ricerca.\n" +
-      "- Usa la ricerca web soltanto per individuare e verificare gli annunci appartenenti a quelle fonti. " +
-      "Il dominio da solo non basta: verifica che il venditore sia quello autorizzato.\n" +
-      "- Apri e verifica ogni annuncio prima di considerarlo disponibile. Un titolo o uno snippet del motore di ricerca non costituisce conferma sufficiente.\n" +
-      "- Valuta ogni vettura nel suo insieme: prezzo, anno effettivo di immatricolazione, chilometraggio, " +
-      "versione, alimentazione e coerenza con le esigenze e il budget del cliente.\n" +
-      "- NON selezionare un'auto soltanto perché rientra nel budget. Scarta quelle troppo vecchie o troppo chilometrate " +
-      "rispetto al prezzo richiesto e alle alternative disponibili, anche se economiche.\n" +
-      "- Non applicare soglie universali rigide: confronta le vetture tra loro e valuta il rapporto prezzo/anno/km " +
-      "e la plausibilità commerciale. Una vettura economica ma sproporzionata per età o percorrenza non è una buona proposta.\n" +
-      "- Distingui sempre le vetture realmente consigliabili da quelle da escludere. Nell'elenco strutturato inserisci SOLO quelle da proporre.\n" +
-      "- Per ogni vettura proposta, anno di immatricolazione, chilometri e prezzo devono essere verificati nell'annuncio. " +
-      "Non dedurre l'anno dal modello o dalla data di introduzione della versione.\n" +
-      "- Se anche uno solo tra anno, chilometri o prezzo non è verificabile, non inserire la vettura nell'elenco da proporre.\n" +
-      "- Le fotografie devono essere URL HTTPS delle immagini originali della specifica vettura nell'annuncio. " +
-      "Non usare immagini simili, stock, rendering o foto di altri esemplari. Se non puoi verificare una foto originale, lascia l'elenco immagini vuoto.\n" +
-      "- La descrizione deve essere una sintesi fedele delle informazioni effettivamente presenti nell'annuncio. Non aggiungere dotazioni o condizioni non dichiarate.\n" +
-      "- Se nessuna vettura supera la valutazione, restituisci un elenco vuoto e spiega brevemente perché non ci sono proposte convincenti.\n\n" +
-      "PRIVACY E RISERVATEZZA COMMERCIALE\n" +
-      "- Non comunicare al cliente nomi dei concessionari, indirizzi, link, URL, fonti o riferimenti interni.\n" +
-      "- I dati del venditore e il link dell'annuncio potranno essere comunicati soltanto dopo che il cliente ha scelto una vettura, " +
-      "ha chiesto esplicitamente di visionarla o essere contattato e ha fornito nominativo, provenienza e telefono.\n" +
-      "- Non inventare recapiti o riferimenti e non anticipare la provenienza dell'annuncio.\n\n" +
-      "GESTIONE DELLA RICERCA E DEI RISULTATI\n" +
-      "- Imposta searchPerformed=true soltanto quando il messaggio corrente richiede una nuova ricerca di annunci.\n" +
-      "- Imposta searchPerformed=false per saluti, domande di chiarimento, dettagli, confronti o approfondimenti sulle vetture già presentate.\n" +
-      "- Se il cliente ripete o riformula la stessa richiesta con gli stessi filtri già cercati nella sessione, riutilizza i risultati precedenti e imposta searchPerformed=false.\n" +
-      "- Avvia una nuova ricerca soltanto se cambiano i criteri (modello, budget, località, raggio o caratteristiche) oppure se il cliente chiede esplicitamente di aggiornare/rifare la ricerca.\n" +
-      "- Quando searchPerformed=false, non cercare nuove auto e non sostituire né modificare l’elenco precedente.\n" +
-      "- Quando searchPerformed=true, restituisci soltanto i nuovi annunci verificati per la nuova richiesta. Se non trovi corrispondenze, restituisci vehicles=[]: il server azzererà i risultati precedenti.\n\n" +
-      "FORMATO DELLA RISPOSTA\n" +
-      "- Scrivi una risposta naturale, breve e utile per il cliente.\n" +
-      "- L'elenco strutturato deve contenere soltanto vetture verificate e giudicate meritevoli di proposta.\n" +
-      "- Se il link della singola scheda, l’anno, i chilometri o il prezzo non sono verificabili, " +
-      "indica il dato mancante come null nel risultato strutturato: il server escluderà quella vettura. " +
-      "Non inventare mai valori o URL per rispettare lo schema.\n";
+      "RICERCA AUTO VA.IA - REGOLA TECNICA VINCOLANTE\n" +
+      "La fonte unica degli annunci è l'elenco JSON dei record letti dal database PostgreSQL Neon fornito nel messaggio di contesto. " +
+      "Non usare ricerche web, non cercare annunci esterni e non inventare automobili. " +
+      "Puoi proporre esclusivamente listingId presenti in quell'elenco. " +
+      "I dati di prezzo, chilometri, immatricolazione, alimentazione, versione e località sono quelli del database: non modificarli e non completarli per supposizione. " +
+      "Se un dato è null, consideralo non disponibile. " +
+      "Interpreta la richiesta del cliente (budget, alimentazione, modello, località e preferenze) e seleziona tutti i record pertinenti, fino a un massimo di 8, ordinandoli per coerenza con la richiesta. " +
+      "Non affermare che un annuncio rientra in un raggio chilometrico preciso: il database non contiene coordinate e non consente di calcolare distanze. " +
+      "Puoi indicare la località del veicolo così come compare nei dati. " +
+      "Non comunicare nomi dei concessionari, indirizzi, link, URL o riferimenti interni. " +
+      "Se non ci sono record pertinenti, selectedListingIds deve essere un array vuoto e devi dirlo chiaramente. " +
+      "Se il cliente chiede un dettaglio o un confronto sulle auto già mostrate, searchPerformed deve essere false e devi mantenere i risultati precedenti. " +
+      "Imposta searchPerformed=true per una nuova ricerca o quando cambiano i criteri. " +
+      "Non dire di aver trovato più auto se non ne hai selezionate tramite i relativi listingId. " +
+      "Rispondi in italiano, in modo breve, naturale e utile. " +
+      "Non fare un questionario: chiedi una sola informazione per volta solo se indispensabile.\n\n" +
+      "ANNUNCI ATTUALMENTE DISPONIBILI IN NEON:\n" + JSON.stringify(dbVehicles) + "\n\n" +
+      "RISULTATI GIÀ PRESENTATI IN QUESTA SESSIONE:\n" + JSON.stringify(previousVehicles);
 
     const outputSchema = {
       type: "object",
@@ -821,34 +835,13 @@ app.post("/api/lab-sofia", async (req, res) => {
       properties: {
         reply: { type: "string" },
         searchPerformed: { type: "boolean" },
-        vehicles: {
+        selectedListingIds: {
           type: "array",
-          maxItems: 12,
-          items: {
-            type: "object",
-            additionalProperties: false,
-            properties: {
-              id: { type: "string" },
-              sourceUrl: { type: ["string", "null"] },
-              title: { type: "string" },
-              brand: { type: "string" },
-              model: { type: "string" },
-              version: { type: "string" },
-              year: { type: ["integer", "null"] },
-              km: { type: ["integer", "null"] },
-              fuel: { type: "string" },
-              price: { type: ["number", "null"] },
-              description: { type: "string" },
-              verified: { type: "boolean" }
-            },
-            required: [
-              "id", "sourceUrl", "title", "brand", "model", "version", "year", "km",
-              "fuel", "price", "description", "verified"
-            ]
-          }
+          items: { type: "string" },
+          maxItems: 8
         }
       },
-      required: ["reply", "searchPerformed", "vehicles"]
+      required: ["reply", "searchPerformed", "selectedListingIds"]
     };
 
     const input = [
@@ -857,7 +850,7 @@ app.post("/api/lab-sofia", async (req, res) => {
       { role: "user", content: message.trim() }
     ];
 
-    const r = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -865,33 +858,22 @@ app.post("/api/lab-sofia", async (req, res) => {
       },
       body: JSON.stringify({
         model: MODEL,
-        tools: [{
-          type: "web_search",
-          filters: {
-            allowed_domains: [
-              "autoscout24.it",
-              "automobile.it",
-              "subito.it"
-            ]
-          }
-        }],
         text: {
           format: {
             type: "json_schema",
-            name: "sofia_vehicle_search",
+            name: "sofia_neon_vehicle_search",
             strict: true,
             schema: outputSchema
           }
         },
         input,
-        max_output_tokens: 3000
+        max_output_tokens: 2000
       })
     });
 
-    const data = await r.json();
-
-    if (!r.ok) {
-      return res.status(r.status).json({
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({
         error: data?.error?.message || "Errore OpenAI."
       });
     }
@@ -908,66 +890,81 @@ app.post("/api/lab-sofia", async (req, res) => {
     } catch (parseError) {
       console.error("Risposta strutturata Sofia non valida:", parseError.message);
       return res.status(502).json({
-        error: "Sofia non è riuscita a preparare una scheda risultati verificabile."
+        error: "Sofia non è riuscita a preparare i risultati dal database."
       });
     }
-
-    const reply = typeof result.reply === "string" && result.reply.trim()
-      ? result.reply.trim()
-      : "Non ho trovato vetture che possa consigliarti con dati sufficientemente verificati.";
-
-    // Controllo finale lato server: mai mostrare schede prive dei dati essenziali.
-    const verifiedCandidates = (Array.isArray(result.vehicles) ? result.vehicles : [])
-      .filter(vehicle =>
-        vehicle &&
-        vehicle.verified === true &&
-        isAllowedSofiaListingUrl(vehicle.sourceUrl) &&
-        typeof vehicle.title === "string" && vehicle.title.trim() &&
-        typeof vehicle.brand === "string" && vehicle.brand.trim() &&
-        typeof vehicle.model === "string" && vehicle.model.trim() &&
-        Number.isInteger(vehicle.year) && vehicle.year > 0 &&
-        Number.isInteger(vehicle.km) && vehicle.km >= 0 &&
-        typeof vehicle.price === "number" && Number.isFinite(vehicle.price) && vehicle.price > 0
-      )
-      .slice(0, 8);
 
     const searchPerformed = result.searchPerformed === true;
     let vehicles;
 
     if (searchPerformed) {
-      // Recupera le foto soltanto per una nuova ricerca effettiva.
-      vehicles = await Promise.all(verifiedCandidates.map(async vehicle => ({
-        id: getStableSofiaVehicleId(vehicle.sourceUrl),
-        title: vehicle.title.trim(),
-        brand: vehicle.brand.trim(),
-        model: vehicle.model.trim(),
-        version: String(vehicle.version || "").trim(),
-        year: vehicle.year,
-        km: vehicle.km,
-        fuel: String(vehicle.fuel || "").trim(),
-        price: vehicle.price,
-        description: String(vehicle.description || "").trim(),
-        // Le immagini provengono soltanto dalla pagina originale dell'annuncio.
-        images: await fetchSofiaListingPhotos(vehicle.sourceUrl)
-      })));
+      const byId = new Map(dbResult.rows.map(row => [String(row.listing_id), row]));
+      const selectedIds = [...new Set(
+        (Array.isArray(result.selectedListingIds) ? result.selectedListingIds : [])
+          .map(String)
+      )].slice(0, 8);
 
-      // Una nuova ricerca sostituisce i risultati precedenti, anche quando non trova nulla.
+      vehicles = await Promise.all(selectedIds.map(async listingId => {
+        const row = byId.get(listingId);
+        if (!row || !row.source_url || !isAllowedSofiaListingUrl(row.source_url) ||
+            !row.brand || !row.model) return null;
+
+        let images = [];
+        if (typeof row.photo_url === "string" &&
+            /^https:\/\//i.test(row.photo_url)) {
+          images = [row.photo_url];
+        } else {
+          images = await fetchSofiaListingPhotos(row.source_url);
+        }
+
+        const year = row.registration_year == null ? null : Number(row.registration_year);
+        const km = row.mileage_km == null ? null : Number(row.mileage_km);
+        const price = row.price_eur == null ? null : Number(row.price_eur);
+        const brand = String(row.brand);
+        const model = String(row.model);
+        const version = String(row.version || "");
+
+        return {
+          id: "neon-" + listingId,
+          title: [brand, model, version].filter(Boolean).join(" "),
+          brand,
+          model,
+          version,
+          year,
+          km,
+          fuel: String(row.fuel || ""),
+          price: Number.isFinite(price) ? price : null,
+          description: [
+            row.transmission ? "Cambio: " + row.transmission : "",
+            row.power_cv ? "Potenza: " + row.power_cv + " CV" : "",
+            row.dealer_city ? "Località: " + row.dealer_city : ""
+          ].filter(Boolean).join(" · "),
+          images
+        };
+      }));
+
+      vehicles = vehicles.filter(Boolean);
       sofiaLabResults.set(sessionId, vehicles);
     } else {
-      // Un approfondimento o la ripetizione degli stessi filtri mantiene le schede già mostrate.
-      vehicles = sofiaLabResults.get(sessionId) || [];
+      vehicles = previousVehicles;
+    }
+
+    let reply = typeof result.reply === "string" ? result.reply.trim() : "";
+    if (searchPerformed && vehicles.length === 0) {
+      reply = "Al momento non ho trovato nel catalogo VA.IA annunci attivi che corrispondano ai criteri indicati.";
+    } else if (searchPerformed && vehicles.length > 0 && !reply) {
+      reply = "Ho trovato alcune vetture nel catalogo VA.IA che possono corrispondere alla tua richiesta.";
+    } else if (!reply) {
+      reply = "Dimmi pure quale dettaglio vuoi approfondire.";
     }
 
     history.push(
       { role: "user", content: message.trim() },
       { role: "assistant", content: JSON.stringify({ reply, searchPerformed, vehicles }) }
     );
-
     if (history.length > 20) history = history.slice(-20);
     sofiaLabHistory.set(sessionId, history);
 
-    // Compatibilità con Sofia_V1.html: la vetrina attuale mostra una scheda singola.
-    // Manteniamo anche 'vehicles' per non perdere l'elenco completo dei risultati.
     return res.json({
       reply,
       searchPerformed,
