@@ -17,6 +17,11 @@ import { SOFIA_CORE } from "./sofia-core.js";
 import { SOFIA_MAIL_CORE } from "./mail-core.js";
 import dealers from "./dealers.js";
 
+const dbUrl = new URL(process.env.DATABASE_URL);
+
+console.log("NEON HOST:", dbUrl.hostname);
+console.log("NEON DATABASE:", dbUrl.pathname);
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false }
